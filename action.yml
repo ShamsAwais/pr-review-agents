@@ -1,0 +1,85 @@
+name: "PR Review Agents"
+description: "Multi-agent PR review: triage, bug, security and test-gap reviewers with ranked inline comments."
+author: "Mohd Shamsuddin Awais"
+branding:
+  icon: "eye"
+  color: "blue"
+
+inputs:
+  api-key:
+    description: "LLM API key (Gemini or any OpenAI-compatible provider). Pass a secret."
+    required: true
+  model:
+    description: "Model name, e.g. gemini-3.8-flash or gpt-4o-mini."
+    default: "gemini-3.8-flash"
+  base-url:
+    description: "OpenAI-compatible base URL. Empty = Gemini endpoint for gemini-* models, else OpenAI."
+    default: ""
+  github-token:
+    description: "Token used to read the PR and post the review."
+    default: ${{ github.token }}
+  post:
+    description: "Post the review and labels to the PR (true/false)."
+    default: "true"
+  labels:
+    description: "Apply triage and risk labels (true/false)."
+    default: "true"
+  max-comments:
+    description: "Maximum inline comments per review."
+    default: "15"
+  min-confidence:
+    description: "Drop findings below this confidence (0-1)."
+    default: "0.5"
+  min-severity:
+    description: "Drop findings below this severity (nit, low, medium, high, critical)."
+    default: "low"
+  fail-on:
+    description: "Fail the job if a finding has at least this severity. Empty = never fail."
+    default: ""
+  max-parallel:
+    description: "Maximum concurrent agents (lower on rate-limited free tiers)."
+    default: "3"
+  python-version:
+    description: "Python version used to run the bot."
+    default: "3.12"
+
+outputs:
+  report:
+    description: "Path to the JSON report."
+    value: ${{ steps.review.outputs.report }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install pr-review-agents
+      shell: bash
+      run: pip install --disable-pip-version-check -q "${{ github.action_path }}"
+    - name: Review pull request
+      id: review
+      shell: bash
+      env:
+        OPENAI_API_KEY: ${{ inputs.api-key }}
+        LLM_MODEL: ${{ inputs.model }}
+        OPENAI_BASE_URL: ${{ inputs.base-url }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        MAX_PARALLEL: ${{ inputs.max-parallel }}
+        INPUT_POST: ${{ inputs.post }}
+        INPUT_LABELS: ${{ inputs.labels }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MAX_COMMENTS: ${{ inputs.max-comments }}
+        INPUT_MIN_CONFIDENCE: ${{ inputs.min-confidence }}
+        INPUT_MIN_SEVERITY: ${{ inputs.min-severity }}
+      run: |
+        args=(github --from-event --workspace "$GITHUB_WORKSPACE"
+              --json "$RUNNER_TEMP/pr-review.json"
+              --max-comments "$INPUT_MAX_COMMENTS"
+              --min-confidence "$INPUT_MIN_CONFIDENCE"
+              --min-severity "$INPUT_MIN_SEVERITY")
+        [ "$INPUT_POST" = "true" ] && args+=(--post)
+        [ "$INPUT_LABELS" = "true" ] || args+=(--no-labels)
+        [ -n "$INPUT_FAIL_ON" ] && args+=(--fail-on "$INPUT_FAIL_ON")
+        echo "report=$RUNNER_TEMP/pr-review.json" >> "$GITHUB_OUTPUT"
+        pr-review "${args[@]}"

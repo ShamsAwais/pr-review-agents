@@ -1,0 +1,31 @@
+# Dogfooding: the bot reviews PRs to this repository using the action in this repo.
+# Requires the repository secret LLM_API_KEY. Uses `pull_request` (not `pull_request_target`)
+# so PR code never runs with write tokens or secrets from forks.
+name: PR Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: ./
+        with:
+          api-key: ${{ secrets.LLM_API_KEY }}
+          model: gemini-3.8-flash
+          max-parallel: "2"
