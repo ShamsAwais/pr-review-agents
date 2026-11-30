@@ -56,7 +56,7 @@ To use another provider, set `LLM_MODEL` and `OPENAI_API_KEY`. Also set `OPENAI_
 for Azure OpenAI v1, Ollama, vLLM or LiteLLM. See [.env.example](.env.example).
 
 **Rate limits:** LLM calls go through `ResilientLLM`. It enforces a client-side
-requests-per-minute limit (`LLM_RPM`, default 10 for `gemini-*` models, `0` turns it off).
+requests-per-minute limit (`LLM_RPM`; by default 4 for Gemini Flash, 12 for Flash Lite and 25 for Gemma, which keeps you under the free-tier limits; `0` turns it off).
 It also retries 429 and 5xx errors with exponential backoff, honoring the provider's
 `Retry-After`/`retryDelay`. If the provider asks you to wait longer than 90 s (for example,
 the daily quota is exhausted), the bot fails fast. If every reviewer fails, the CLI exits

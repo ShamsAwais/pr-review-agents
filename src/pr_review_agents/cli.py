@@ -7,7 +7,7 @@ Examples:
     pr-review github --from-event --workspace $GITHUB_WORKSPACE --post   # inside GitHub Actions
 
 Env: LLM_MODEL (default gemini-3.8-flash), GEMINI_API_KEY or OPENAI_API_KEY, OPENAI_BASE_URL,
-GITHUB_TOKEN, MAX_PARALLEL, LLM_RPM (default 10 for gemini-*, 0 = off),
+GITHUB_TOKEN, MAX_PARALLEL, LLM_RPM (default: free-tier-safe per Google model, 0 = off),
 PR_REVIEW_PRICE_INPUT / PR_REVIEW_PRICE_OUTPUT (USD per 1M tokens).
 """
 
@@ -35,19 +35,29 @@ from .render import report_markdown
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-3.8-flash"
-DEFAULT_GEMINI_RPM = 10
+
+
+def default_rpm(model: str) -> float:
+    """Free-tier-safe requests/minute for Google models (slightly under the published limits)."""
+    name = model.lower().removeprefix("models/")
+    if name.startswith("gemma"):
+        return 25  # 30 RPM
+    if name.startswith("gemini"):
+        return 12 if "lite" in name else 4  # Flash Lite: 15 RPM, Flash: 5 RPM
+    return 0
 
 
 def make_llm() -> tuple[ResilientLLM, str]:
     model = os.environ.get("LLM_MODEL") or DEFAULT_MODEL
-    gemini = model.startswith("gemini")
-    base_url = os.environ.get("OPENAI_BASE_URL") or (GEMINI_BASE_URL if gemini else None)
-    keys = ("GEMINI_API_KEY", "OPENAI_API_KEY") if gemini else ("OPENAI_API_KEY", "GEMINI_API_KEY")
+    google = model.lower().removeprefix("models/").startswith(("gemini", "gemma"))
+    base_url = os.environ.get("OPENAI_BASE_URL") or (GEMINI_BASE_URL if google else None)
+    keys = ("GEMINI_API_KEY", "OPENAI_API_KEY") if google else ("OPENAI_API_KEY", "GEMINI_API_KEY")
     api_key = next((os.environ[k] for k in keys if os.environ.get(k)), None)
     if not api_key:
         sys.exit(f"Set {' or '.join(keys)} for model {model}.")
-    # Free Gemini tiers allow ~10-15 requests/min; LLM_RPM=0 disables throttling.
-    rpm = float(os.environ.get("LLM_RPM") or (DEFAULT_GEMINI_RPM if gemini else 0))
+    # LLM_RPM overrides the per-model default; LLM_RPM=0 disables throttling.
+    env_rpm = os.environ.get("LLM_RPM")
+    rpm = float(env_rpm) if env_rpm else default_rpm(model)
     inner = OpenAICompatClient(model, api_key=api_key, base_url=base_url, max_retries=0)
     return ResilientLLM(inner, rpm=rpm or None), model
 
