@@ -27,5 +27,5 @@ jobs:
       - uses: ./
         with:
           api-key: ${{ secrets.LLM_API_KEY }}
-          model: gemini-3.8-flash
+          model: gemini-3.1-flash-lite
           max-parallel: "2"

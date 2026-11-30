@@ -42,7 +42,7 @@ python -m venv .venv
 .venv\Scripts\activate          # Windows  (source .venv/bin/activate on Linux/macOS)
 pip install -e ".[dev]"
 
-set GEMINI_API_KEY=...          # default model: gemini-3.8-flash (OpenAI-compatible endpoint)
+set GEMINI_API_KEY=...          # default model: gemini-3.1-flash-lite (OpenAI-compatible endpoint)
 
 # review the current branch against main in a local repo
 pr-review local --repo-path path/to/repo --base main
@@ -87,7 +87,7 @@ jobs:
       - uses: ShamsAwais/pr-review-agents@main
         with:
           api-key: ${{ secrets.LLM_API_KEY }}
-          model: gemini-3.8-flash
+          model: gemini-3.1-flash-lite
           max-parallel: "2"   # free-tier friendly
           # fail-on: high
 ```

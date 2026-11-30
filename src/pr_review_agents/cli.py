@@ -6,7 +6,7 @@ Examples:
     pr-review github --repo owner/name --pr 123 [--post]
     pr-review github --from-event --workspace $GITHUB_WORKSPACE --post   # inside GitHub Actions
 
-Env: LLM_MODEL (default gemini-3.8-flash), GEMINI_API_KEY or OPENAI_API_KEY, OPENAI_BASE_URL,
+Env: LLM_MODEL (default gemini-3.1-flash-lite), GEMINI_API_KEY or OPENAI_API_KEY, OPENAI_BASE_URL,
 GITHUB_TOKEN, MAX_PARALLEL, LLM_RPM (default: free-tier-safe per Google model, 0 = off),
 PR_REVIEW_PRICE_INPUT / PR_REVIEW_PRICE_OUTPUT (USD per 1M tokens).
 """
@@ -34,7 +34,7 @@ from .publish import publish
 from .render import report_markdown
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
 
 
 def default_rpm(model: str) -> float:

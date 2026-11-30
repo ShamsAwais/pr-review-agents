@@ -10,8 +10,8 @@ inputs:
     description: "LLM API key (Gemini or any OpenAI-compatible provider). Pass a secret."
     required: true
   model:
-    description: "Model name, e.g. gemini-3.8-flash or gpt-4o-mini."
-    default: "gemini-3.8-flash"
+    description: "Model name, e.g. gemini-3.1-flash-lite or gpt-4o-mini."
+    default: "gemini-3.1-flash-lite"
   base-url:
     description: "OpenAI-compatible base URL. Empty = Gemini endpoint for gemini-* models, else OpenAI."
     default: ""
