@@ -23,23 +23,23 @@
   "dropped": 0,
   "context": "",
   "errors": [
-    "triage: LLMUnavailableError: provider asks to wait 42568s (quota exhausted?): Error code: 429",
-    "context: LLMUnavailableError: provider asks to wait 42562s (quota exhausted?): Error code: 429",
-    "bug-reviewer: LLMUnavailableError: provider asks to wait 42556s (quota exhausted?): Error code: 429",
-    "security-reviewer: LLMUnavailableError: provider asks to wait 42550s (quota exhausted?): Error code: 429",
-    "test-gap-reviewer: LLMUnavailableError: provider asks to wait 42544s (quota exhausted?): Error code: 429"
+    "triage: AttributeError: 'str' object has no attribute 'choices'",
+    "context: AttributeError: 'str' object has no attribute 'choices'",
+    "bug-reviewer: AttributeError: 'str' object has no attribute 'choices'",
+    "security-reviewer: AttributeError: 'str' object has no attribute 'choices'",
+    "test-gap-reviewer: AttributeError: 'str' object has no attribute 'choices'"
   ],
   "failed_reviewers": [
     "bug",
     "security",
     "test-gap"
   ],
-  "model": "gemini-3.8-flash",
+  "model": "openai/gpt-4o-mini",
   "usage": {
     "input_tokens": 0,
     "output_tokens": 0,
     "total_tokens": 0,
-    "cost_usd": null
+    "cost_usd": 0.0
   },
   "agents": []
 }

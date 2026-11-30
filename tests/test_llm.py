@@ -75,6 +75,22 @@ def test_fails_fast_on_long_waits_and_non_retryable_errors(no_sleep):
     assert no_sleep == sorted(no_sleep)  # exponential, never shrinking
 
 
+def test_non_completion_response_is_reported_once():
+    class StubEndpoint:
+        calls = 0
+
+        async def complete(self, messages, tools):
+            self.calls += 1
+            return "OK".choices  # what OpenAICompatClient hits when the SDK returns a str
+
+    stub = StubEndpoint()
+    llm = ResilientLLM(stub)
+    for _ in range(2):
+        with pytest.raises(LLMUnavailableError, match="check OPENAI_BASE_URL"):
+            asyncio.run(llm.complete([], []))
+    assert stub.calls == 1
+
+
 def test_rpm_throttle_spaces_requests():
     llm = ResilientLLM(Flaky(), rpm=600)  # one request per 0.1s
 

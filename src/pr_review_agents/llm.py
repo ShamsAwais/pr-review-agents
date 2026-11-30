@@ -69,6 +69,16 @@ class ResilientLLM:
             await self._throttle()
             try:
                 return await self.inner.complete(messages, tools)
+            except AttributeError as e:
+                # The OpenAI SDK returns the raw body as `str` for non-JSON replies (e.g. a stub
+                # "OK" from a retired endpoint), and the client then fails on `.choices`.
+                if "choices" not in str(e):
+                    raise
+                self._blocked_until = float("inf")
+                self._blocked_reason = (
+                    "endpoint did not return a chat completion; check OPENAI_BASE_URL / LLM_MODEL"
+                )
+                raise LLMUnavailableError(self._blocked_reason) from e
             except Exception as e:
                 status = _status(e)
                 if status is None and not isinstance(e, openai.APIConnectionError):
