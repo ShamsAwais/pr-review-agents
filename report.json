@@ -1,0 +1,45 @@
+{
+  "repo": "psf/requests",
+  "number": 6963,
+  "head_sha": "92bab7d1142db0c807060577233568e5f7734c9b",
+  "triage": {
+    "summary": "",
+    "risk": "medium",
+    "labels": [],
+    "reviewers": [
+      "bug",
+      "security",
+      "test-gap"
+    ],
+    "focus": {},
+    "routing_notes": [
+      "triage unavailable (no triage result); running all reviewers"
+    ]
+  },
+  "inline": [],
+  "general": [],
+  "raw_findings": 0,
+  "merged": 0,
+  "dropped": 0,
+  "context": "",
+  "errors": [
+    "triage: LLMUnavailableError: provider asks to wait 42568s (quota exhausted?): Error code: 429",
+    "context: LLMUnavailableError: provider asks to wait 42562s (quota exhausted?): Error code: 429",
+    "bug-reviewer: LLMUnavailableError: provider asks to wait 42556s (quota exhausted?): Error code: 429",
+    "security-reviewer: LLMUnavailableError: provider asks to wait 42550s (quota exhausted?): Error code: 429",
+    "test-gap-reviewer: LLMUnavailableError: provider asks to wait 42544s (quota exhausted?): Error code: 429"
+  ],
+  "failed_reviewers": [
+    "bug",
+    "security",
+    "test-gap"
+  ],
+  "model": "gemini-3.8-flash",
+  "usage": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "total_tokens": 0,
+    "cost_usd": null
+  },
+  "agents": []
+}

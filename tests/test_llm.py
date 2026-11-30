@@ -57,10 +57,15 @@ def test_honours_provider_retry_hints(no_sleep):
 
 
 def test_fails_fast_on_long_waits_and_non_retryable_errors(no_sleep):
-    with pytest.raises(LLMUnavailableError, match="wait 3600s"):
-        asyncio.run(
-            ResilientLLM(Flaky(api_error(429, body="retryDelay: '3600s'"))).complete([], [])
-        )
+    quota = Flaky(api_error(429, body="retryDelay: '42568s'"))
+    llm = ResilientLLM(quota)
+    with pytest.raises(LLMUnavailableError, match=r"wait 11\.8h"):
+        asyncio.run(llm.complete([], []))
+    with pytest.raises(LLMUnavailableError, match=r"wait 11\.8h"):  # circuit open: no API call
+        asyncio.run(llm.complete([], []))
+    assert quota.calls == 1
+    with pytest.raises(LLMUnavailableError, match=r"wait 10min"):
+        asyncio.run(ResilientLLM(Flaky(api_error(429, body="retryDelay: '600s'"))).complete([], []))
     with pytest.raises(openai.APIStatusError):
         asyncio.run(ResilientLLM(Flaky(api_error(400))).complete([], []))
     with pytest.raises(ValueError):

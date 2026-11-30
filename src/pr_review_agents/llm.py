@@ -47,6 +47,8 @@ class ResilientLLM:
         self.max_delay = max_delay
         self._lock = asyncio.Lock()
         self._next_slot = 0.0
+        self._blocked_until = 0.0
+        self._blocked_reason = ""
 
     async def _throttle(self) -> None:
         if not self.min_interval:
@@ -62,6 +64,8 @@ class ResilientLLM:
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
     ) -> LLMResponse:
         for attempt in range(self.max_retries + 1):
+            if time.monotonic() < self._blocked_until:  # quota exhausted: don't hit the API again
+                raise LLMUnavailableError(self._blocked_reason)
             await self._throttle()
             try:
                 return await self.inner.complete(messages, tools)
@@ -73,9 +77,11 @@ class ResilientLLM:
                     raise
                 hint = _retry_hint(e)
                 if hint is not None and hint > self.max_delay:
-                    raise LLMUnavailableError(
-                        f"provider asks to wait {hint:.0f}s (quota exhausted?): {_short(e)}"
-                    ) from e
+                    self._blocked_until = time.monotonic() + hint
+                    self._blocked_reason = (
+                        f"provider asks to wait {_duration(hint)} (quota exhausted?): {_short(e)}"
+                    )
+                    raise LLMUnavailableError(self._blocked_reason) from e
                 if attempt == self.max_retries:
                     raise LLMUnavailableError(
                         f"gave up after {attempt + 1} attempts: {_short(e)}"
@@ -108,6 +114,14 @@ def _retry_hint(e: BaseException) -> float | None:
         pass
     m = _RETRY_DELAY_RE.search(f"{getattr(e, 'body', '')} {e}")
     return float(m.group(1)) if m else None
+
+
+def _duration(seconds: float) -> str:
+    if seconds >= 3600:
+        return f"{seconds / 3600:.1f}h"
+    if seconds >= 120:
+        return f"{seconds / 60:.0f}min"
+    return f"{seconds:.0f}s"
 
 
 def _short(e: BaseException) -> str:
