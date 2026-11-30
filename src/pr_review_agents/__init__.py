@@ -4,6 +4,7 @@ from .aggregator import AggregateResult, AggregatorConfig, aggregate, parse_find
 from .context import Document, Retriever, retriever_tool
 from .diff import FileDiff, parse_patch, parse_unified_diff
 from .github import GitHubClient, github_repo_tools, related_prs_tool
+from .llm import LLMUnavailableError, ResilientLLM
 from .models import REVIEWERS, Finding, PullRequest, Severity, Triage
 from .pipeline import ReviewConfig, ReviewPipeline, ReviewReport
 from .publish import PublishResult, publish
@@ -16,8 +17,10 @@ __all__ = [
     "FileDiff",
     "Finding",
     "GitHubClient",
+    "LLMUnavailableError",
     "PublishResult",
     "PullRequest",
+    "ResilientLLM",
     "Retriever",
     "ReviewConfig",
     "ReviewPipeline",

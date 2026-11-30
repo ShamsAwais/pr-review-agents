@@ -86,12 +86,14 @@ REVIEWER_PROMPTS = {
 }
 
 
-def triage_spec(labels: tuple[str, ...] | list[str] = DEFAULT_LABELS) -> AgentSpec:
+def triage_spec(
+    labels: tuple[str, ...] | list[str] = DEFAULT_LABELS, timeout_s: float = 300
+) -> AgentSpec:
     return AgentSpec(
         name="triage",
         system_prompt=TRIAGE_PROMPT.format(untrusted=UNTRUSTED_NOTE, labels=", ".join(labels)),
         max_steps=2,
-        timeout_s=120,
+        timeout_s=timeout_s,
     )
 
 

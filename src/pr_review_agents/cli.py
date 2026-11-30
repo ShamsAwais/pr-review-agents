@@ -7,7 +7,8 @@ Examples:
     pr-review github --from-event --workspace $GITHUB_WORKSPACE --post   # inside GitHub Actions
 
 Env: LLM_MODEL (default gemini-3.8-flash), GEMINI_API_KEY or OPENAI_API_KEY, OPENAI_BASE_URL,
-GITHUB_TOKEN, MAX_PARALLEL, PR_REVIEW_PRICE_INPUT / PR_REVIEW_PRICE_OUTPUT (USD per 1M tokens).
+GITHUB_TOKEN, MAX_PARALLEL, LLM_RPM (default 10 for gemini-*, 0 = off),
+PR_REVIEW_PRICE_INPUT / PR_REVIEW_PRICE_OUTPUT (USD per 1M tokens).
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from subagent_orchestrator import OpenAICompatClient, Tool, file_tools
 from .aggregator import AggregatorConfig
 from .diff import parse_unified_diff
 from .github import GitHubClient, github_repo_tools, related_prs_tool
+from .llm import ResilientLLM
 from .models import PullRequest, Severity
 from .pipeline import ReviewConfig, ReviewPipeline, ReviewReport
 from .publish import publish
@@ -33,9 +35,10 @@ from .render import report_markdown
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_RPM = 10
 
 
-def make_llm() -> tuple[OpenAICompatClient, str]:
+def make_llm() -> tuple[ResilientLLM, str]:
     model = os.environ.get("LLM_MODEL") or DEFAULT_MODEL
     gemini = model.startswith("gemini")
     base_url = os.environ.get("OPENAI_BASE_URL") or (GEMINI_BASE_URL if gemini else None)
@@ -43,7 +46,10 @@ def make_llm() -> tuple[OpenAICompatClient, str]:
     api_key = next((os.environ[k] for k in keys if os.environ.get(k)), None)
     if not api_key:
         sys.exit(f"Set {' or '.join(keys)} for model {model}.")
-    return OpenAICompatClient(model, api_key=api_key, base_url=base_url), model
+    # Free Gemini tiers allow ~10-15 requests/min; LLM_RPM=0 disables throttling.
+    rpm = float(os.environ.get("LLM_RPM") or (DEFAULT_GEMINI_RPM if gemini else 0))
+    inner = OpenAICompatClient(model, api_key=api_key, base_url=base_url, max_retries=0)
+    return ResilientLLM(inner, rpm=rpm or None), model
 
 
 def make_config(args: argparse.Namespace) -> ReviewConfig:
@@ -120,7 +126,9 @@ async def run_github(args: argparse.Namespace) -> ReviewReport:
             config=make_config(args),
         )
         report = await pipeline.run(pr)
-        if args.post:
+        if args.post and report.review_failed:
+            print("not posting: every reviewer failed (see warnings above)", file=sys.stderr)
+        elif args.post:
             res = await publish(report, gh, labels=not args.no_labels)
             print(
                 f"posted review={res.posted_review} inline={res.inline_posted} "
@@ -175,12 +183,16 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO if args.verbose else logging.WARNING,
         format="%(levelname)s %(name)s: %(message)s",
     )
-    if args.mode == "local":
-        args.repo_path_given = args.repo_path is not None
-        args.repo_path = args.repo_path or "."
-        report = asyncio.run(run_local(args))
-    else:
-        report = asyncio.run(run_github(args))
+    try:
+        if args.mode == "local":
+            args.repo_path_given = args.repo_path is not None
+            args.repo_path = args.repo_path or "."
+            report = asyncio.run(run_local(args))
+        else:
+            report = asyncio.run(run_github(args))
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
 
     md = report_markdown(report)
     print(md)
@@ -189,6 +201,14 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(md + "\n")
     if args.json:
         Path(args.json).write_text(json.dumps(report.to_dict(), indent=2), encoding="utf-8")
+
+    if report.review_failed:
+        print(
+            "error: every reviewer failed; check the LLM provider (rate limits/quota/overload), "
+            "lower MAX_PARALLEL or LLM_RPM, or try another LLM_MODEL",
+            file=sys.stderr,
+        )
+        return 2
 
     if args.fail_on:
         threshold = Severity.parse(args.fail_on)

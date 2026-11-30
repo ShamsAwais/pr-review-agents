@@ -39,6 +39,9 @@ inputs:
   max-parallel:
     description: "Maximum concurrent agents (lower on rate-limited free tiers)."
     default: "3"
+  llm-rpm:
+    description: "Client-side LLM requests/minute limit. Empty = 10 for gemini-* models, 0 = off."
+    default: ""
   python-version:
     description: "Python version used to run the bot."
     default: "3.12"
@@ -66,6 +69,7 @@ runs:
         OPENAI_BASE_URL: ${{ inputs.base-url }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
         MAX_PARALLEL: ${{ inputs.max-parallel }}
+        LLM_RPM: ${{ inputs.llm-rpm }}
         INPUT_POST: ${{ inputs.post }}
         INPUT_LABELS: ${{ inputs.labels }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}

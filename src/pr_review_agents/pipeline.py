@@ -44,6 +44,14 @@ class ReviewReport:
     agent_results: list[AgentResult]
     errors: list[str]
     model: str = ""
+    failed_reviewers: list[str] = field(default_factory=list)
+
+    @property
+    def review_failed(self) -> bool:
+        """Reviewers were needed but none produced usable output; don't post such a review."""
+        return bool(self.triage.reviewers) and set(self.failed_reviewers) >= set(
+            self.triage.reviewers
+        )
 
     @property
     def usage(self) -> Usage:
@@ -69,6 +77,7 @@ class ReviewReport:
             "dropped": self.result.dropped,
             "context": self.context,
             "errors": self.errors,
+            "failed_reviewers": self.failed_reviewers,
             "model": self.model,
             "usage": {
                 "input_tokens": self.usage.input_tokens,
@@ -124,7 +133,13 @@ class ReviewPipeline:
                 try:
                     res = await Agent(spec, self.llm).run(task)
                 except Exception as e:  # one failing agent must not sink the whole review
-                    log.exception("agent %s failed", spec.name)
+                    log.warning(
+                        "agent %s failed: %s: %s",
+                        spec.name,
+                        type(e).__name__,
+                        e,
+                        exc_info=log.isEnabledFor(logging.DEBUG),
+                    )
                     errors.append(f"{spec.name}: {type(e).__name__}: {e}")
                     return None
             results.append(res)
@@ -137,7 +152,10 @@ class ReviewPipeline:
             cfg.use_context_agent and has_code and bool(self.repo_tools or self.context_tools)
         )
         triage_res, context_res = await asyncio.gather(
-            run_agent(triage_spec(cfg.labels), self._pr_block(pr, cfg.triage_diff_chars)),
+            run_agent(
+                triage_spec(cfg.labels, cfg.agent_timeout_s),
+                self._pr_block(pr, cfg.triage_diff_chars),
+            ),
             run_agent(
                 context_spec(
                     [*self.repo_tools, *self.context_tools],
@@ -170,12 +188,15 @@ class ReviewPipeline:
         )
 
         findings: list[Finding] = []
+        failed: list[str] = []
         for kind, res in zip(triage.reviewers, reviewer_runs, strict=True):
             if res is None:
+                failed.append(kind)
                 continue
             data = extract_json(res.output)
             if data is None:
                 errors.append(f"{res.agent}: could not parse findings JSON")
+                failed.append(kind)
                 continue
             findings.extend(parse_findings(data, kind, res.agent))
 
@@ -188,6 +209,7 @@ class ReviewPipeline:
             result=result,
             agent_results=results,
             errors=errors,
+            failed_reviewers=failed,
             model=self.model,
         )
 
